@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>아침 주식 브리핑</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Noto Sans KR', sans-serif;
+    background: #f5f5f0;
+    color: #1a1a1a;
+    min-height: 100vh;
+    padding-bottom: 2rem;
+  }
+  .header {
+    background: #fff;
+    border-bottom: 1px solid #e5e5e0;
+    padding: 1.25rem 1.25rem 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .header h1 { font-size: 18px; font-weight: 600; color: #1a1a1a; }
+  .date-badge { font-size: 12px; color: #888; background: #f5f5f0; border-radius: 6px; padding: 4px 10px; }
+  .header p { font-size: 13px; color: #888; }
+
+  .container { max-width: 560px; margin: 0 auto; padding: 1rem 1rem 0; }
+
+  .section-label {
+    font-size: 10px; font-weight: 600; color: #aaa;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    margin-bottom: 0.6rem; margin-top: 1.25rem;
+  }
+
+  .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .metric {
+    background: #fff; border-radius: 10px; padding: 0.75rem;
+    border: 1px solid #ebebeb;
+  }
+  .metric .label { font-size: 10px; color: #aaa; margin-bottom: 3px; }
+  .metric .value { font-size: 16px; font-weight: 600; color: #1a1a1a; }
+  .metric .sub { font-size: 11px; margin-top: 2px; }
+
+  .up { color: #e24b4a; }
+  .down { color: #2979d6; }
+  .neutral { color: #888; }
+
+  .stocks-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stock-card {
+    background: #fff; border-radius: 10px; padding: 0.875rem;
+    border: 1px solid #ebebeb;
+  }
+  .stock-name { font-size: 12px; font-weight: 600; color: #1a1a1a; margin-bottom: 2px; }
+  .stock-code { font-size: 10px; color: #bbb; margin-bottom: 6px; }
+  .stock-price { font-size: 15px; font-weight: 600; color: #1a1a1a; }
+  .stock-change { font-size: 11px; margin-top: 2px; }
+
+  .analysis-box {
+    background: #fff; border-radius: 12px; border: 1px solid #ebebeb;
+    padding: 1rem; min-height: 100px;
+  }
+  .analysis-box p { font-size: 13px; color: #333; line-height: 1.7; white-space: pre-wrap; }
+  .loading-msg { font-size: 13px; color: #aaa; display: flex; align-items: center; gap: 8px; }
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid #e5e5e0;
+    border-top-color: #888;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .btn-primary {
+    width: 100%; padding: 14px;
+    background: #1a1a1a; color: #fff;
+    border: none; border-radius: 12px;
+    font-size: 15px; font-weight: 600;
+    cursor: pointer; margin-top: 1rem;
+    font-family: inherit;
+    transition: opacity 0.15s;
+  }
+  .btn-primary:active { opacity: 0.8; }
+  .btn-primary:disabled { background: #ccc; cursor: not-allowed; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .btn-secondary {
+    flex: 1; min-width: 120px; padding: 10px 12px;
+    background: #fff; color: #1a1a1a;
+    border: 1px solid #ddd; border-radius: 10px;
+    font-size: 12px; font-weight: 500;
+    cursor: pointer; font-family: inherit;
+    transition: background 0.15s;
+  }
+  .btn-secondary:active { background: #f5f5f0; }
+
+  .api-setup {
+    background: #fff; border-radius: 12px; border: 1px solid #ebebeb;
+    padding: 1.25rem; margin-top: 1rem;
+  }
+  .api-setup h3 { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .api-setup p { font-size: 12px; color: #666; line-height: 1.6; margin-bottom: 10px; }
+  .api-setup input {
+    width: 100%; padding: 10px 12px;
+    border: 1px solid #ddd; border-radius: 8px;
+    font-size: 13px; font-family: monospace;
+    background: #f9f9f9;
+    margin-bottom: 8px;
+  }
+  .api-setup input:focus { outline: none; border-color: #1a1a1a; }
+  .save-btn {
+    padding: 9px 16px; background: #1a1a1a; color: #fff;
+    border: none; border-radius: 8px; font-size: 13px;
+    cursor: pointer; font-family: inherit;
+  }
+  .error-msg { font-size: 12px; color: #e24b4a; margin-top: 8px; }
+
+  .range-bar-wrap { height: 6px; background: #f0f0ed; border-radius: 3px; margin: 6px 0 2px; overflow: hidden; }
+  .range-bar { height: 100%; background: #e24b4a; border-radius: 3px; }
+  .divider { border: none; border-top: 1px solid #f0f0ed; margin: 0.25rem 0; }
+
+  @media (max-width: 360px) {
+    .metric-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <h1>📊 아침 주식 브리핑</h1>
+    <span class="date-badge" id="today-date">--</span>
+  </div>
+  <p>버튼을 눌러 오늘의 시장 현황을 확인하세요</p>
+</div>
+
+<div class="container">
+
+  <!-- API 키 설정 -->
+  <div class="api-setup" id="api-setup-box">
+    <h3>🔑 Anthropic API 키 설정</h3>
+    <p>최초 1회만 입력하면 기기에 저장됩니다.<br>API 키는 <strong>console.anthropic.com</strong>에서 발급받을 수 있습니다.</p>
+    <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." autocomplete="off" />
+    <br>
+    <button class="save-btn" onclick="saveApiKey()">저장하고 시작하기</button>
+    <p class="error-msg" id="api-error" style="display:none;"></p>
+  </div>
+
+  <div id="main-content" style="display:none;">
+
+    <div class="section-label">시장 지수</div>
+    <div class="metric-grid" id="market-grid">
+      <div class="metric"><div class="label">KOSPI</div><div class="value" id="v-kospi">—</div><div class="sub neutral" id="c-kospi">대기 중</div></div>
+      <div class="metric"><div class="label">코스닥</div><div class="value" id="v-kosdaq">—</div><div class="sub neutral" id="c-kosdaq">대기 중</div></div>
+      <div class="metric"><div class="label">S&P 500</div><div class="value" id="v-sp500">—</div><div class="sub neutral" id="c-sp500">대기 중</div></div>
+      <div class="metric"><div class="label">나스닥</div><div class="value" id="v-nasdaq">—</div><div class="sub neutral" id="c-nasdaq">대기 중</div></div>
+      <div class="metric"><div class="label">달러/원</div><div class="value" id="v-usd">—</div><div class="sub neutral" id="c-usd">대기 중</div></div>
+      <div class="metric"><div class="label">WTI 유가</div><div class="value" id="v-oil">—</div><div class="sub neutral" id="c-oil">대기 중</div></div>
+    </div>
+
+    <div class="section-label">관심 종목</div>
+    <div class="stocks-grid" id="stocks-grid">
+      <div class="stock-card"><div class="stock-name">두산에너빌리티</div><div class="stock-code">034020</div><div class="stock-price" id="p-034020">—</div><div class="stock-change neutral" id="ch-034020">-</div></div>
+      <div class="stock-card"><div class="stock-name">SK하이닉스</div><div class="stock-code">000660</div><div class="stock-price" id="p-000660">—</div><div class="stock-change neutral" id="ch-000660">-</div></div>
+      <div class="stock-card"><div class="stock-name">TIGER 반도체</div><div class="stock-code">091230</div><div class="stock-price" id="p-091230">—</div><div class="stock-change neutral" id="ch-091230">-</div></div>
+      <div class="stock-card"><div class="stock-name">TIGER 200</div><div class="stock-code">102110</div><div class="stock-price" id="p-102110">—</div><div class="stock-change neutral" id="ch-102110">-</div></div>
+      <div class="stock-card"><div class="stock-name">SOL 조선TOP3</div><div class="stock-code">466920</div><div class="stock-price" id="p-466920">—</div><div class="stock-change neutral" id="ch-466920">-</div></div>
+      <div class="stock-card"><div class="stock-name">KODEX S&P500</div><div class="stock-code">379800</div><div class="stock-price" id="p-379800">—</div><div class="stock-change neutral" id="ch-379800">-</div></div>
+      <div class="stock-card"><div class="stock-name">KODEX 코스닥150</div><div class="stock-code">229200</div><div class="stock-price" id="p-229200">—</div><div class="stock-change neutral" id="ch-229200">-</div></div>
+    </div>
+
+    <div class="section-label">AI 시장 분석</div>
+    <div class="analysis-box" id="analysis-box">
+      <p class="loading-msg" style="color:#bbb;">브리핑 버튼을 눌러 AI 분석을 시작하세요</p>
+    </div>
+
+    <button class="btn-primary" id="briefing-btn" onclick="runBriefing()">오늘 브리핑 받기</button>
+
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="askClaude('두산에너빌리티 034020 오늘 기술적 분석해줘')">두산에너빌리티 분석</button>
+      <button class="btn-secondary" onclick="askClaude('오늘 반도체 ETF 투자 전망 분석해줘')">반도체 전망</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="askClaude('오늘 KOSPI 시장 흐름과 투자 전략 알려줘')">시장 전략</button>
+      <button class="btn-secondary" onclick="clearApiKey()" style="color:#e24b4a; border-color:#f5c1c1;">API 키 재설정</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function setDate() {
+  const d = new Date();
+  const days = ['일','월','화','수','목','금','토'];
+  document.getElementById('today-date').textContent =
+    `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} (${days[d.getDay()]})`;
+}
+setDate();
+
+function saveApiKey() {
+  const key = document.getElementById('api-key-input').value.trim();
+  if (!key.startsWith('sk-ant-')) {
+    document.getElementById('api-error').textContent = 'API 키 형식이 올바르지 않습니다. sk-ant- 로 시작해야 합니다.';
+    document.getElementById('api-error').style.display = 'block';
+    return;
+  }
+  localStorage.setItem('anthropic_api_key', key);
+  document.getElementById('api-setup-box').style.display = 'none';
+  document.getElementById('main-content').style.display = 'block';
+}
+
+function clearApiKey() {
+  localStorage.removeItem('anthropic_api_key');
+  document.getElementById('api-setup-box').style.display = 'block';
+  document.getElementById('main-content').style.display = 'none';
+  document.getElementById('api-key-input').value = '';
+}
+
+function getApiKey() {
+  return localStorage.getItem('anthropic_api_key');
+}
+
+window.addEventListener('load', () => {
+  const key = getApiKey();
+  if (key) {
+    document.getElementById('api-setup-box').style.display = 'none';
+    document.getElementById('main-content').style.display = 'block';
+  }
+});
+
+async function runBriefing() {
+  const key = getApiKey();
+  if (!key) return;
+  const btn = document.getElementById('briefing-btn');
+  btn.disabled = true;
+  btn.textContent = '분석 중...';
+  const box = document.getElementById('analysis-box');
+  box.innerHTML = '<p class="loading-msg"><span class="spinner"></span> Claude가 실시간 시장 데이터를 검색 중입니다...</p>';
+
+  const today = new Date();
+  const dateStr = `${today.getFullYear()}년 ${today.getMonth()+1}월 ${today.getDate()}일`;
+
+  const prompt = `오늘(${dateStr}) 아침 주식 브리핑을 해주세요. 웹 검색으로 실시간 데이터를 찾아 아래 형식으로 답해주세요.
+
+1. 시장 지수 현황 (KOSPI, 코스닥, S&P500, 나스닥, 달러/원, WTI 유가) — 수치와 전일 대비 등락률
+2. 관심 종목 현황 (현재가 또는 전일 종가, 등락률):
+   - 두산에너빌리티(034020), SK하이닉스(000660)
+   - TIGER 반도체(091230), TIGER 200(102110)
+   - SOL 조선TOP3(466920), KODEX S&P500(379800), KODEX 코스닥150(229200)
+3. 오늘의 주요 시장 이슈 2~3가지
+4. 오늘의 투자 포인트
+
+없는 데이터는 "확인 불가"로 표시해주세요.`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.error?.message || 'API 오류');
+    }
+
+    const data = await resp.json();
+    const text = data.content.filter(b => b.type === 'text').map(b => b.text).join('\n');
+    if (!text) throw new Error('응답이 비어있습니다');
+
+    box.innerHTML = `<p>${escHtml(text)}</p>`;
+    extractPrices(text);
+  } catch(e) {
+    box.innerHTML = `<p style="color:#e24b4a; font-size:13px;">오류: ${escHtml(e.message)}<br>API 키를 확인하거나 잠시 후 다시 시도해주세요.</p>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '오늘 브리핑 받기';
+  }
+}
+
+async function askClaude(question) {
+  const key = getApiKey();
+  if (!key) return;
+  const box = document.getElementById('analysis-box');
+  box.innerHTML = '<p class="loading-msg"><span class="spinner"></span> 분석 중...</p>';
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+        messages: [{ role: 'user', content: question }]
+      })
+    });
+    const data = await resp.json();
+    const text = data.content.filter(b => b.type === 'text').map(b => b.text).join('\n');
+    box.innerHTML = `<p>${escHtml(text)}</p>`;
+  } catch(e) {
+    box.innerHTML = `<p style="color:#e24b4a; font-size:13px;">오류가 발생했습니다. 다시 시도해주세요.</p>`;
+  }
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function extractPrices(text) {
+  const stocks = [
+    {name:'두산에너빌리티', code:'034020'},
+    {name:'SK하이닉스', code:'000660'},
+    {name:'TIGER 반도체', code:'091230'},
+    {name:'TIGER 200', code:'102110'},
+    {name:'SOL 조선', code:'466920'},
+    {name:'KODEX S&P500', code:'379800'},
+    {name:'KODEX 코스닥', code:'229200'},
+  ];
+  stocks.forEach(s => {
+    const pEl = document.getElementById('p-' + s.code);
+    const cEl = document.getElementById('ch-' + s.code);
+    if (!pEl || !cEl) return;
+    const pm = text.match(new RegExp(s.name + '[^\\n]{0,40}?([\\d,]{4,})원'));
+    if (pm) pEl.textContent = pm[1] + '원';
+    const um = text.match(new RegExp(s.name + '[^\\n]{0,40}?\\+([0-9.]+%)'));
+    const dm = text.match(new RegExp(s.name + '[^\\n]{0,40}?-([0-9.]+%)'));
+    if (um) { cEl.textContent = '+' + um[1]; cEl.className = 'stock-change up'; }
+    else if (dm) { cEl.textContent = '-' + dm[1]; cEl.className = 'stock-change down'; }
+  });
+
+  const indices = [
+    {id:'v-kospi', label:'kospi', pat:/KOSPI[^,\n]{0,20}?([\d,]+(?:\.\d+)?)/i},
+    {id:'v-kosdaq', label:'코스닥', pat:/코스닥[^,\n]{0,20}?([\d,]+(?:\.\d+)?)/i},
+    {id:'v-sp500', label:'S&P', pat:/S&P\s*500[^,\n]{0,20}?([\d,]+(?:\.\d+)?)/i},
+    {id:'v-nasdaq', label:'나스닥', pat:/나스닥[^,\n]{0,20}?([\d,]+(?:\.\d+)?)/i},
+    {id:'v-usd', label:'달러', pat:/달러.원[^,\n]{0,20}?([\d,]+(?:\.\d+)?)/i},
+    {id:'v-oil', label:'WTI', pat:/WTI[^,\n]{0,20}?([\d,]+(?:\.\d+)?)/i},
+  ];
+  indices.forEach(idx => {
+    const m = text.match(idx.pat);
+    if (m) document.getElementById(idx.id).textContent = m[1];
+  });
+}
+</script>
+</body>
+</html>
